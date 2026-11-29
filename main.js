@@ -15,6 +15,15 @@
         icon: "monitor"
       },
       {
+        title: "FixLog",
+        description: "Repair workflow notebook for phone technicians. Log the model, the fault, every reading and fix with photos, and see what worked last time on the same model. Offline, data stays on your device.",
+        url: "./fixlog/",
+        tags: ["Repair", "Technician", "Offline"],
+        status: "live",
+        color: "#2DD4BF",
+        icon: "chip"
+      },
+      {
         title: "Keyscope",
         description: "Keyboard test. Press any key and watch it light up, see exactly what the browser reports, and find the switch that stopped working.",
         url: "./keyboard-test/",
