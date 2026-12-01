@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <!-- Same lock-down as the card view: own scripts/styles only, no network calls. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+
+  <title>FixLog Table · Repair Workbook · Saheer's Lab</title>
+  <meta name="description" content="Spreadsheet view of FixLog repair jobs and workflow steps: edit cells like Excel, sort, filter and export to CSV. Same data as the card view, stored on your device.">
+  <meta name="author" content="Saheer Babu">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#107c41">
+  <link rel="canonical" href="https://saheerlab.vercel.app/fixlog/table-view/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="FixLog Table: Repair Workbook">
+  <meta property="og:description" content="Your repair jobs and every step as an editable spreadsheet. Offline, private, CSV export.">
+  <meta property="og:url" content="https://saheerlab.vercel.app/fixlog/table-view/">
+  <meta property="og:site_name" content="Saheer's Lab">
+  <meta property="og:image" content="https://saheerlab.vercel.app/og-image.png">
+
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="../icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+  <!-- Shared components (sheets, toasts, buttons, photo viewer), then the workbook skin. -->
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/table.js"></script>
+</head>
+
+<body>
+  <div id="app" class="workbook">
+    <noscript><p class="noscript">FixLog needs JavaScript to run.</p></noscript>
+  </div>
+</body>
+
+</html>
