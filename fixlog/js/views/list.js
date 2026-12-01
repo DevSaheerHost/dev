@@ -1,5 +1,5 @@
 import * as db from '../db.js';
-import { h, icon, iconBtn, segmented, timeAgo } from '../ui.js';
+import { h, icon, iconBtn, linkIconBtn, segmented, timeAgo } from '../ui.js';
 import { matchesQuery } from '../store.js';
 import { photoImg } from '../photos.js';
 import { statusBadge, emptyState } from './common.js';
@@ -30,6 +30,7 @@ export async function renderList(root, app) {
           h('h1', { text: 'FixLog' }),
           h('p', { text: 'Repair workflow notebook' }))),
       h('div', { class: 'appbar-actions' },
+        linkIconBtn('table', 'Table view', './table-view/'),
         iconBtn('database', 'Backup and data', () => openSettings(app.render)))),
 
     h('main', { class: 'page' },

@@ -1,5 +1,5 @@
 /* Offline support: network-first for app files, cache as fallback. */
-const CACHE = 'fixlog-v1';
+const CACHE = 'fixlog-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,13 @@ const ASSETS = [
   './js/views/resolveSheet.js',
   './js/views/settings.js',
   './js/views/stepSheet.js',
+  './table-view/',
+  './table-view/index.html',
+  './table-view/styles.css',
+  './table-view/js/csv.js',
+  './table-view/js/grid.js',
+  './table-view/js/sheets.js',
+  './table-view/js/table.js',
 ];
 
 self.addEventListener('install', (event) => {
