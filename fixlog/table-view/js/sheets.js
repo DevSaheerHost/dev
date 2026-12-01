@@ -106,6 +106,7 @@ export function stepColumns({ onShowPhotos }) {
       label: 'Device',
       width: 160,
       get: ({ job }) => deviceName(job),
+      merge: ({ job }) => job.id, // one cell per job, spanning all its steps
       cls: () => 'strong',
       sortValue: ({ job, index }) => `${deviceName(job).toLowerCase()}\u0000${String(index).padStart(4, '0')}`,
     },

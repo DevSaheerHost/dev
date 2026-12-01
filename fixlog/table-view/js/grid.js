@@ -5,7 +5,7 @@
  *
  * Column definition:
  *   { key, label, width, get(row), align?, cls?(row), render?(row), action?(row),
- *     sortValue?(row),
+ *     sortValue?(row), merge?(row) → group key (consecutive equal keys merge into one cell),
  *     edit?: { type: 'text'|'select', value?(row), options?, max?, required?,
  *              enabled?(row), lockedHint? } }
  */
@@ -38,6 +38,8 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
   let sel = { r: 0, c: 0 };
   let editing = null;
   let painted = [];
+  let cells = []; // cells[r][c] → <td>; merged rows point at the group's first <td>
+  let spans = []; // spans[r][c] → { start, len } for merge columns
 
   /* ---------- structure ---------- */
 
@@ -70,7 +72,8 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
 
   /* ---------- rendering ---------- */
 
-  const cellAt = (r, c) => tbody.rows[r]?.cells[c + 1];
+  const cellAt = (r, c) => cells[r]?.[c];
+  const spanOf = (r, c) => spans[r]?.[c] || { start: r, len: 1 };
 
   function fillCell(td, row, col) {
     const value = text(row, col);
@@ -102,17 +105,49 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
     });
   }
 
+  /** Builds one <tr>; cells of a merge column that continue the group above are skipped. */
+  function buildRow(row, r) {
+    const tr = h('tr', {}, h('th', { class: 'rownum', scope: 'row', text: String(r + 1) }));
+    columns.forEach((col, c) => {
+      if (col.merge) {
+        const above = spans[r - 1]?.[c];
+        if (above && col.merge(view[r - 1]) === col.merge(row)) {
+          above.len += 1;
+          spans[r][c] = above;
+          cells[r][c] = cells[above.start][c];
+          return;
+        }
+        spans[r][c] = { start: r, len: 1 };
+      }
+      cells[r][c] = makeCell(row, col, r, c);
+      tr.append(cells[r][c]);
+    });
+    return tr;
+  }
+
   function render() {
     view = sorted(rows);
     painted = [];
+    cells = view.map(() => []);
+    spans = view.map(() => []);
     if (!view.length) {
       tbody.replaceChildren(h('tr', {}, h('td', {
         class: 'empty-row', colspan: String(columns.length + 1), text: emptyText,
       })));
     } else {
-      tbody.replaceChildren(...view.map((row, r) => h('tr', {},
-        h('th', { class: 'rownum', scope: 'row', text: String(r + 1) }),
-        columns.map((col, c) => makeCell(row, col, r, c)))));
+      const trs = view.map(buildRow);
+      const groupCol = columns.findIndex((col) => col.merge);
+      if (groupCol >= 0) {
+        view.forEach((_, r) => {
+          const span = spans[r][groupCol];
+          if (span.start === r && span.len > 1) {
+            cells[r][groupCol].rowSpan = span.len;
+            cells[r][groupCol].classList.add('merged');
+          }
+          if (span.start + span.len - 1 === r) trs[r].classList.add('group-end');
+        });
+      }
+      tbody.replaceChildren(...trs);
     }
     for (const th of labelRow.cells) {
       if (!th.dataset.key) continue;
@@ -140,7 +175,9 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
     if (!td) return;
     td.classList.add('sel');
     td.setAttribute('aria-selected', 'true');
-    const marks = [letterRow.cells[sel.c + 1], labelRow.cells[sel.c + 1], tbody.rows[sel.r].cells[0]];
+    const span = spanOf(sel.r, sel.c);
+    const rowHeads = Array.from({ length: span.len }, (_, i) => tbody.rows[span.start + i].cells[0]);
+    const marks = [letterRow.cells[sel.c + 1], labelRow.cells[sel.c + 1], ...rowHeads];
     marks.forEach((el) => el.classList.add('hl'));
     painted = [td, ...marks];
   }
@@ -166,10 +203,18 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
     if (!view.length) { emit(); return; }
     const prev = cellAt(sel.r, sel.c);
     prev?.removeAttribute('aria-selected');
-    sel = { r: clamp(r, 0, view.length - 1), c: clamp(c, 0, columns.length - 1) };
+    const col = clamp(c, 0, columns.length - 1);
+    sel = { r: spanOf(clamp(r, 0, view.length - 1), col).start, c: col }; // merged cell = its first row
     paint();
     if (scroll) cellAt(sel.r, sel.c)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     emit();
+  }
+
+  /** Relative move; going down from a merged cell continues below the whole group. */
+  function moveBy(dr, dc) {
+    const span = spanOf(sel.r, sel.c);
+    const from = dr > 0 ? span.start + span.len - 1 : sel.r;
+    select(from + dr, sel.c + dc);
   }
 
   /* ---------- editing ---------- */
@@ -247,7 +292,7 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
       td.textContent = value;
       await commit(row, col, value);
     }
-    if (step) select(sel.r + step[0], sel.c + step[1]);
+    if (step) moveBy(step[0], step[1]);
     if (refocus) wrap.focus({ preventScroll: true });
   }
 
@@ -285,7 +330,7 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
       const [dr, dc] = moves[key];
       if (mod) {
         select(dr ? (dr < 0 ? 0 : view.length - 1) : sel.r, dc ? (dc < 0 ? 0 : columns.length - 1) : sel.c);
-      } else select(sel.r + dr, sel.c + dc);
+      } else moveBy(dr, dc);
     } else if (key === 'Tab') {
       const next = sel.c + (e.shiftKey ? -1 : 1);
       if (next >= 0 && next < columns.length) { e.preventDefault(); select(sel.r, next); }
@@ -294,7 +339,7 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
     } else if (key === 'End') {
       e.preventDefault(); select(mod ? view.length - 1 : sel.r, columns.length - 1);
     } else if (key === 'PageDown' || key === 'PageUp') {
-      e.preventDefault(); select(sel.r + (key === 'PageDown' ? 15 : -15), sel.c);
+      e.preventDefault(); moveBy(key === 'PageDown' ? 15 : -15, 0);
     } else if (key === 'Enter' || key === 'F2') {
       e.preventDefault();
       if (isEditable(row, col)) startEdit();

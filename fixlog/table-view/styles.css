@@ -363,3 +363,18 @@ table.grid {
 }
 
 .toast { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- merged group cells (one device, many steps) ---------- */
+
+.grid td.merged {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--xl) 5%, var(--sheet-bg));
+}
+.grid tbody tr:hover td.merged { background: color-mix(in srgb, var(--xl) 5%, var(--sheet-bg)); }
+/* Thicker line where one job's steps end and the next job begins. */
+.grid tr.group-end > td,
+.grid tr.group-end > th,
+.grid td.merged { border-bottom: 2px solid var(--gridline-strong); }
