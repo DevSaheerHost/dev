@@ -378,3 +378,8 @@ table.grid {
 .grid tr.group-end > td,
 .grid tr.group-end > th,
 .grid td.merged { border-bottom: 2px solid var(--gridline-strong); }
+
+.sync-text { align-self: center; padding-right: 14px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sync-text.is-online { color: var(--ok); }
+.sync-text.is-offline { color: var(--finding); }
+.xl-footer .status-text { padding-right: 4px; }

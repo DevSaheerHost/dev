@@ -1,7 +1,8 @@
 /**
  * FixLog table view: the same jobs and steps as the card view, shown as an
- * Excel-style workbook with two sheets. Reads and writes the same
- * IndexedDB store through the shared store module, so both views stay in sync.
+ * Excel-style workbook with two sheets. Reads and writes the same cloud
+ * data through the shared store module, and refreshes live when anything
+ * changes on another device or in the card view.
  */
 import * as db from '../../js/db.js';
 import { h, icon, toast, confirmDialog } from '../../js/ui.js';
@@ -144,6 +145,7 @@ const tabs = {
   steps: h('button', { type: 'button', role: 'tab', class: 'sheet-tab', onclick: () => switchSheet('steps') }, icon('list'), 'Steps'),
 };
 const statusText = h('span', { class: 'status-text', 'aria-live': 'polite' });
+const syncText = h('span', { class: 'sync-text' });
 
 /* ---------- actions ---------- */
 
@@ -297,28 +299,50 @@ function layout() {
 
     h('footer', { class: 'xl-footer' },
       h('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Sheets' }, tabs.jobs, tabs.steps),
-      statusText),
+      statusText,
+      syncText),
   );
 }
 
+/** Re-read when data changes elsewhere, but never under an open editor or dialog. */
+let liveTimer = 0;
+function refreshIfIdle() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    const busy = activeGrid().isEditing() || document.querySelector('dialog[open]')
+      || document.activeElement === fx;
+    if (busy) refreshIfIdle();
+    else reload();
+  }, 300);
+}
+
 async function boot() {
+  const user = await db.whenAuthReady();
+  if (!user) {
+    location.replace('../'); // the card view hosts sign-in
+    return;
+  }
   readHash();
   layout();
   try {
     state.jobs = await db.getAllJobs();
     fillJobFilter();
     switchSheet(state.sheet);
+    db.onJobsChange(refreshIfIdle);
+    db.onConnectionChange((online) => {
+      syncText.textContent = online ? '● Synced' : '● Offline';
+      syncText.className = `sync-text ${online ? 'is-online' : 'is-offline'}`;
+    });
+    db.onSyncError(() => toast('A change could not be synced. Reload and try again.', 'error'));
   } catch {
     document.getElementById('app').replaceChildren(h('p', {
       class: 'boot-error',
-      text: 'Storage is unavailable. Private / incognito mode or blocked site data can prevent FixLog from saving.',
+      text: 'Could not load your jobs. Check your connection and reload.',
     }));
   }
 }
 
-// Stay in sync when the card view (another tab) changes data.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && document.getElementById('app').querySelector('.xl-sheet')) reload();
-});
+// Signed out in another tab: hand over to the card view's sign-in screen.
+db.onAuthChange((user) => { if (!user) location.replace('../'); });
 
 boot();

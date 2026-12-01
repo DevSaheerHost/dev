@@ -1,0 +1,112 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "fixlog": {
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "jobs": {
+            "$jobId": {
+              ".validate": "$jobId.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) && newData.hasChildren(['id', 'model', 'status', 'createdAt', 'updatedAt']) && newData.child('id').val() === $jobId",
+              "id": {
+                ".validate": "newData.isString()"
+              },
+              "brand": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "model": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+              },
+              "serial": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "customer": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "phone": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9+() -]{0,20}$/)"
+              },
+              "complaint": {
+                ".validate": "newData.isString() && newData.val().length <= 600"
+              },
+              "status": {
+                ".validate": "newData.isString() && newData.val().matches(/^(open|fixed|unfixable)$/)"
+              },
+              "resolution": {
+                ".validate": "newData.hasChildren(['at']) && newData.parent().child('status').val() !== 'open'",
+                "cause": {
+                  ".validate": "newData.isString() && newData.val().length <= 600"
+                },
+                "solution": {
+                  ".validate": "newData.isString() && newData.val().length <= 600"
+                },
+                "at": {
+                  ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "photos": {
+                "$i": {
+                  ".validate": "$i.matches(/^([0-9]|1[01])$/) && newData.isString() && newData.val().matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)"
+                }
+              },
+              "steps": {
+                "$i": {
+                  ".validate": "$i.matches(/^[0-9]{1,3}$/) && newData.hasChildren(['id', 'type', 'title', 'at'])",
+                  "id": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)"
+                  },
+                  "type": {
+                    ".validate": "newData.isString() && newData.val().matches(/^(check|action|finding|note)$/)"
+                  },
+                  "title": {
+                    ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+                  },
+                  "value": {
+                    ".validate": "newData.isString() && newData.val().length <= 24"
+                  },
+                  "unit": {
+                    ".validate": "newData.isString() && (newData.val() === '' || newData.val() === 'V' || newData.val() === 'mV' || newData.val() === 'A' || newData.val() === 'mA' || newData.val() === 'Ω' || newData.val() === 'kΩ' || newData.val() === '°C' || newData.val() === '%')"
+                  },
+                  "outcome": {
+                    ".validate": "newData.isString() && newData.val().matches(/^(ok|fault|nochange)?$/)"
+                  },
+                  "note": {
+                    ".validate": "newData.isString() && newData.val().length <= 2000"
+                  },
+                  "photos": {
+                    "$i": {
+                      ".validate": "$i.matches(/^([0-9]|1[01])$/) && newData.isString() && newData.val().matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)"
+                    }
+                  },
+                  "at": {
+                    ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "createdAt": {
+                ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000"
+              },
+              "updatedAt": {
+                ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}

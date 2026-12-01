@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// FixLog Cloud Storage rules.
+//
+//   fixlog/{uid}/{photoId}.jpg   repair photos, readable and writable only by
+//                                the signed-in owner
+//
+// Listing is denied, uploads must be small JPEGs (the app re-encodes every
+// photo to JPEG and strips its metadata before upload), and everything else
+// in the bucket stays closed.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /fixlog/{uid}/{fileName} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update: if isOwner(uid)
+        && fileName.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]jpg$')
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if isOwner(uid);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

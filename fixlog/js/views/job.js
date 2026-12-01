@@ -44,7 +44,7 @@ export async function renderJob(root, app, id) {
   async function remove() {
     const ok = await confirmDialog({
       title: 'Delete this job?',
-      message: `${deviceName(job)} and all ${job.steps.length} steps and photos will be removed from this device. This cannot be undone.`,
+      message: `${deviceName(job)} and all ${job.steps.length} steps and photos will be removed from your account on every device. This cannot be undone.`,
       confirmText: 'Delete job',
       danger: true,
     });

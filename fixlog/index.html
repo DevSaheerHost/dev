@@ -5,13 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-  <!-- Locked down: own scripts and styles only, no network calls, no form posts.
-       All data stays in this browser (IndexedDB); photos render from blob: URLs. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <!-- Locked down: own scripts and styles only. Network access is limited to this
+       Firebase project (auth, realtime database, photo storage) and Google sign-in. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self' blob: https://firebasestorage.googleapis.com; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebasestorage.googleapis.com; frame-src https://storage-8cdf3.firebaseapp.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
 
   <title>FixLog · Repair Workflow for Phone Technicians · Saheer's Lab</title>
-  <meta name="description" content="Log every check, reading and fix while repairing a smartphone: model, fault, power supply readings, photos and the root cause. Works offline, data stays on your device.">
+  <meta name="description" content="Log every check, reading and fix while repairing a smartphone: model, fault, power supply readings, photos and the root cause. Private account, synced live across your phone and PC.">
   <meta name="author" content="Saheer Babu">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0a0c10" media="(prefers-color-scheme: dark)">
@@ -20,7 +20,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="FixLog: Repair Workflow for Phone Technicians">
-  <meta property="og:description" content="Model, fault, every measurement and fix with photos. Offline, private, no account.">
+  <meta property="og:description" content="Model, fault, every measurement and fix with photos. Private, synced across devices.">
   <meta property="og:url" content="https://saheerlab.vercel.app/fixlog/">
   <meta property="og:site_name" content="Saheer's Lab">
   <meta property="og:image" content="https://saheerlab.vercel.app/og-image.png">

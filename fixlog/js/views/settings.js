@@ -1,32 +1,20 @@
 import { h, icon, btn, sheet, toast, confirmDialog, formatBytes, withBusy } from '../ui.js';
 import { buildBackup, importBackup, wipeAll } from '../store.js';
+import { currentUser, onConnectionChange, signOutUser } from '../db.js';
 
-/** Backup / restore / storage sheet. onChange re-renders the current view. */
+/** Account, sync status and backup sheet. onChange re-renders the current view. */
 export function openSettings(onChange) {
-  const usage = h('span', { text: 'Checking…' });
-  const persistLine = h('span', { text: 'Checking…' });
-  const persistBtn = btn('Protect data', { icon: 'shield', variant: 'secondary small' });
-  persistBtn.hidden = true;
-
-  async function refreshStorage() {
-    const storage = navigator.storage;
-    if (!storage?.estimate) { usage.textContent = 'Unknown'; persistLine.textContent = 'Unknown'; return; }
-    const { usage: used = 0 } = await storage.estimate();
-    usage.textContent = formatBytes(used);
-    const persisted = await storage.persisted?.();
-    persistLine.textContent = persisted ? 'Protected from auto-cleanup' : 'Browser may clear it when space is low';
-    persistBtn.hidden = Boolean(persisted) || !storage.persist;
-  }
-  persistBtn.addEventListener('click', () => withBusy(persistBtn, async () => {
-    const granted = await navigator.storage.persist();
-    toast(granted ? 'Storage protected' : 'Browser declined. Install the app or export backups often', granted ? 'success' : 'error');
-    refreshStorage();
-  }));
+  const user = currentUser();
+  const status = h('span');
+  const stopWatching = onConnectionChange((online) => {
+    status.textContent = online ? 'Connected · changes sync live' : 'Offline · changes sync when back online';
+    status.className = online ? 'ok-text' : 'warn-text';
+  });
 
   const exportBtn = btn('Export backup', { icon: 'download', variant: 'primary grow' });
   exportBtn.addEventListener('click', () => withBusy(exportBtn, async () => {
     try {
-      const blob = await buildBackup();
+      const { blob, missing } = await buildBackup();
       const url = URL.createObjectURL(blob);
       const stamp = new Date().toISOString().slice(0, 10);
       const a = h('a', { href: url, download: `fixlog-backup-${stamp}.json`, hidden: true });
@@ -34,7 +22,9 @@ export function openSettings(onChange) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      toast(`Backup saved (${formatBytes(blob.size)})`, 'success');
+      toast(missing
+        ? `Backup saved without ${missing} photo${missing === 1 ? '' : 's'} (download blocked)`
+        : `Backup saved (${formatBytes(blob.size)})`, missing ? 'error' : 'success');
     } catch {
       toast('Could not create the backup', 'error');
     }
@@ -50,7 +40,6 @@ export function openSettings(onChange) {
       try {
         const { jobs, photos } = await importBackup(file);
         toast(`Imported ${jobs} job${jobs === 1 ? '' : 's'} and ${photos} photo${photos === 1 ? '' : 's'}`, 'success');
-        refreshStorage();
         onChange();
       } catch (err) {
         toast(err.message || 'Import failed', 'error');
@@ -58,35 +47,40 @@ export function openSettings(onChange) {
     });
   });
 
-  const wipeBtn = btn('Delete all data', { icon: 'trash', variant: 'ghost danger-text' });
+  const signOutBtn = btn('Sign out', { icon: 'logout', variant: 'secondary' });
+  signOutBtn.addEventListener('click', () => withBusy(signOutBtn, signOutUser));
+
+  const wipeBtn = btn('Delete all my jobs', { icon: 'trash', variant: 'ghost danger-text' });
   wipeBtn.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Delete everything?',
-      message: 'All jobs, steps and photos on this device will be erased. Export a backup first if you might need them.',
+      message: 'All jobs, steps and photos in your account will be erased on every device. Export a backup first if you might need them.',
       confirmText: 'Delete all',
       danger: true,
     });
     if (!ok) return;
     await wipeAll();
-    toast('All data deleted');
-    refreshStorage();
+    toast('All jobs deleted');
     onChange();
   });
 
   sheet({
-    title: 'Backup & data',
+    title: 'Account & data',
+    onClose: stopWatching,
     body: h('div', { class: 'settings' },
+      h('div', { class: 'account-row' },
+        h('span', { class: 'avatar', 'aria-hidden': 'true', text: (user?.email || user?.displayName || '?').slice(0, 1).toUpperCase() }),
+        h('div', { class: 'account-text' },
+          h('strong', { text: user?.displayName || user?.email || 'Signed in' }),
+          user?.displayName && user?.email ? h('span', { class: 'muted small', text: user.email }) : null,
+          status),
+        signOutBtn),
       h('div', { class: 'privacy-note' },
         icon('shield'),
-        h('p', { text: 'Everything stays on this device. No account, no server, no tracking. Photos are re-saved without GPS location or camera details.' })),
-      h('dl', { class: 'facts' },
-        h('div', {}, h('dt', { text: 'Storage used' }), h('dd', {}, usage)),
-        h('div', {}, h('dt', { text: 'Status' }), h('dd', {}, persistLine))),
-      persistBtn,
+        h('p', { text: 'Your jobs are stored in your private FixLog account. Only you can read or change them. Photos are uploaded without GPS location or camera details.' })),
       h('div', { class: 'button-row' }, exportBtn, importBtn, fileInput),
-      h('p', { class: 'field-hint', text: 'Importing merges the backup into your jobs. Jobs with the same ID are replaced.' }),
+      h('p', { class: 'field-hint', text: 'A backup is a single file with all jobs and photos. Importing merges it into your account; jobs with the same ID are replaced.' }),
       h('hr'),
       wipeBtn),
   });
-  refreshStorage();
 }

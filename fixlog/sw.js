@@ -1,5 +1,5 @@
 /* Offline support: network-first for app files, cache as fallback. */
-const CACHE = 'fixlog-v2';
+const CACHE = 'fixlog-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,11 @@ const ASSETS = [
   './manifest.webmanifest',
   './js/app.js',
   './js/db.js',
+  './js/firebase-config.js',
+  './js/local-db.js',
+  './js/migrate.js',
+  './js/model.js',
+  './vendor/firebase.js',
   './js/images.js',
   './js/nav.js',
   './js/photos.js',
@@ -19,6 +24,7 @@ const ASSETS = [
   './js/views/list.js',
   './js/views/resolveSheet.js',
   './js/views/settings.js',
+  './js/views/signIn.js',
   './js/views/stepSheet.js',
   './table-view/',
   './table-view/index.html',

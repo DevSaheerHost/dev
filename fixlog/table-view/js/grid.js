@@ -372,6 +372,7 @@ export function createGrid({ columns, getKey, onCommit, onSelect, emptyText = 'N
       select(Math.max(r, 0), c, Boolean(selectKey));
     },
     focus: () => wrap.focus({ preventScroll: true }),
+    isEditing: () => Boolean(editing),
     edit: () => startEdit(),
     selected: () => view[sel.r] || null,
     visibleRows: () => [...view],

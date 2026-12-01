@@ -1,0 +1,12 @@
+{
+  "name": "fixlog-tools",
+  "private": true,
+  "description": "Builds the self-hosted Firebase SDK bundle for FixLog (fixlog/vendor/firebase.js).",
+  "scripts": {
+    "build:firebase": "esbuild firebase-entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=linked --outfile=../vendor/firebase.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "firebase": "13.4.0"
+  }
+}

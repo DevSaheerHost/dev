@@ -16,7 +16,7 @@
       },
       {
         title: "FixLog",
-        description: "Repair workflow notebook for phone technicians. Log the model, the fault, every reading and fix with photos, and see what worked last time on the same model. Offline, data stays on your device.",
+        description: "Repair workflow notebook for phone technicians. Log the model, the fault, every reading and fix with photos, and see what worked last time on the same model. Private account, synced across your phone and PC, with a spreadsheet view.",
         url: "./fixlog/",
         tags: ["Repair", "Technician", "Offline"],
         status: "live",

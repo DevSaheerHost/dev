@@ -1,6 +1,7 @@
 /**
- * Photo display + capture components. Object URLs are cached per photo id
- * and revoked as soon as the photo is deleted.
+ * Photo display + capture components. Photos are served from Cloud Storage;
+ * URLs are cached per photo id. A photo just taken on this device is shown
+ * from its local blob straight away instead of waiting for a download.
  */
 import * as db from './db.js';
 import { processImage } from './images.js';
@@ -10,11 +11,7 @@ const MAX_PHOTOS = 12;
 const urlCache = new Map(); // id -> Promise<string | null>
 
 export function photoUrl(id) {
-  if (!urlCache.has(id)) {
-    urlCache.set(id, db.getPhoto(id)
-      .then((rec) => (rec?.blob instanceof Blob ? URL.createObjectURL(rec.blob) : null))
-      .catch(() => null));
-  }
+  if (!urlCache.has(id)) urlCache.set(id, db.photoSrc(id).catch(() => null));
   return urlCache.get(id);
 }
 
@@ -22,7 +19,7 @@ export function forgetPhotos(ids) {
   for (const id of ids) {
     const pending = urlCache.get(id);
     urlCache.delete(id);
-    pending?.then((url) => url && URL.revokeObjectURL(url));
+    pending?.then((url) => url?.startsWith('blob:') && URL.revokeObjectURL(url));
   }
 }
 
@@ -127,11 +124,12 @@ export function photoPicker(initial = []) {
     grid.classList.add('busy');
     let failed = 0;
     for (const [i, file] of files.slice(0, room).entries()) {
-      status.textContent = `Saving photo ${i + 1} of ${Math.min(files.length, room)}…`;
+      status.textContent = `Uploading photo ${i + 1} of ${Math.min(files.length, room)}…`;
       try {
         const { blob, width, height } = await processImage(file);
         const id = crypto.randomUUID();
-        await db.putPhoto({ id, blob, width, height, createdAt: Date.now() });
+        await db.putPhoto({ id, blob, width, height });
+        urlCache.set(id, Promise.resolve(URL.createObjectURL(blob)));
         ids.push(id);
         added.add(id);
         render();
@@ -142,7 +140,10 @@ export function photoPicker(initial = []) {
     status.textContent = '';
     grid.classList.remove('busy');
     if (files.length > room) toast(`Only ${room} more photo${room === 1 ? '' : 's'} fit here`, 'error');
-    if (failed) toast(`${failed} photo${failed === 1 ? '' : 's'} could not be read`, 'error');
+    if (failed) {
+      const what = navigator.onLine ? 'could not be added' : 'need a connection to upload';
+      toast(`${failed} photo${failed === 1 ? '' : 's'} ${what}`, 'error');
+    }
   }
 
   function remove(id) {

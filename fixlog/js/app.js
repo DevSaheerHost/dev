@@ -1,17 +1,20 @@
 /**
  * FixLog: repair workflow notebook for phone technicians.
- * Hash router + boot. Routes:
+ * Sign-in gate, hash router, live refresh and boot. Routes:
  *   #/               job list
  *   #/new            new job
  *   #/job/:id        job workflow
  *   #/job/:id/edit   edit job details
  */
-import { h, icon } from './ui.js';
+import { h, icon, btn, sheet, toast, withBusy } from './ui.js';
 import { ID_RE } from './store.js';
+import * as db from './db.js';
 import { syncHistory } from './nav.js';
+import { localJobCount, postponeMigration, uploadLocalJobs } from './migrate.js';
 import { renderList } from './views/list.js';
 import { renderJob } from './views/job.js';
 import { renderJobForm } from './views/jobForm.js';
+import { renderSignIn } from './views/signIn.js';
 import { emptyState } from './views/common.js';
 
 const root = document.getElementById('app');
@@ -41,6 +44,11 @@ function messageView(title, text) {
 
 async function render() {
   const token = ++renderToken;
+  if (!db.currentUser()) {
+    renderSignIn(root);
+    return;
+  }
+
   const hash = location.hash || '#/';
   const routeChanged = hash !== lastHash;
   lastHash = hash;
@@ -58,7 +66,7 @@ async function render() {
     render,
     onLeave(fn) { leaveHandler = fn; },
     notFound: () => container.replaceChildren(h('main', { class: 'page' },
-      messageView('Job not found', 'It may have been deleted, or the link is from another device.'))),
+      messageView('Job not found', 'It may have been deleted, or it belongs to another account.'))),
   };
 
   try {
@@ -70,8 +78,8 @@ async function render() {
   } catch (err) {
     console.error(err);
     container.replaceChildren(h('main', { class: 'page' }, messageView(
-      'Storage unavailable',
-      'FixLog saves data in your browser. Private / incognito mode or blocked site data can prevent that.',
+      'Could not load your jobs',
+      'Check your connection and reload. If it keeps happening, sign out and in again.',
     )));
   }
 
@@ -80,9 +88,87 @@ async function render() {
   if (routeChanged) window.scrollTo(0, 0);
 }
 
+/* ---------- live updates from other devices ---------- */
+
+let liveTimer = 0;
+function refreshIfIdle() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    const route = parseRoute(location.hash || '#/');
+    const busy = document.querySelector('dialog[open]')
+      || document.activeElement?.matches('input, textarea, select');
+    // Never re-render under the user's hands: forms and open sheets keep their state.
+    if (!busy && (route.name === 'list' || route.name === 'job')) render();
+  }, 300);
+}
+
+/* ---------- offline banner + sync errors ---------- */
+
+const offlineBar = h('div', { class: 'offline-bar', role: 'status', hidden: true },
+  icon('cloud'), 'Offline · your changes will sync when you reconnect');
+document.body.append(offlineBar);
+
+let wasOnline = null;
+db.onConnectionChange((online) => {
+  // Wait for the first successful connection before calling the app "offline".
+  if (wasOnline === null && !online) return;
+  offlineBar.hidden = online;
+  if (wasOnline === false && online) toast('Back online · synced', 'success');
+  wasOnline = online;
+});
+
+db.onSyncError((err) => {
+  console.error(err);
+  toast(err?.code === 'PERMISSION_DENIED' || /permission/i.test(err?.message || '')
+    ? 'The server refused a change. Reload and try again.'
+    : 'A change could not be synced', 'error');
+});
+
+/* ---------- one-time upload of jobs saved on this device ---------- */
+
+async function offerMigration() {
+  const count = await localJobCount();
+  if (!count) return;
+  const progress = h('p', { class: 'field-hint', 'aria-live': 'polite' });
+  const uploadBtn = btn(`Upload ${count} job${count === 1 ? '' : 's'}`, { icon: 'upload', variant: 'primary grow' });
+  let done = false;
+  const dlg = sheet({
+    title: 'Jobs found on this device',
+    className: 'sheet-compact',
+    body: h('div', { class: 'settings' },
+      h('p', { class: 'sheet-text', text: `This phone has ${count} job${count === 1 ? '' : 's'} saved from before you signed in. Upload them to your account so they sync to all your devices?` }),
+      progress),
+    footer: [btn('Later', { variant: 'ghost', onClick: () => dlg.close() }), uploadBtn],
+    onClose: () => { if (!done) postponeMigration(); },
+  });
+  uploadBtn.addEventListener('click', () => withBusy(uploadBtn, async () => {
+    try {
+      const result = await uploadLocalJobs((msg) => { progress.textContent = msg; });
+      done = true;
+      dlg.close();
+      toast(`Uploaded ${result.jobs} job${result.jobs === 1 ? '' : 's'} and ${result.photos} photo${result.photos === 1 ? '' : 's'}`, 'success');
+      render();
+    } catch (err) {
+      progress.textContent = err.message || 'Upload failed. Nothing was removed from this device.';
+    }
+  }));
+}
+
+/* ---------- boot ---------- */
+
 window.addEventListener('hashchange', () => { syncHistory(); render(); });
 syncHistory();
-render();
+
+let unsubscribeJobs = null;
+db.onAuthChange((user) => {
+  unsubscribeJobs?.();
+  unsubscribeJobs = user ? db.onJobsChange(refreshIfIdle) : null;
+  lastHash = null;
+  render();
+  if (user) offerMigration();
+});
+
+root.replaceChildren(h('div', { class: 'boot' }, h('span', { class: 'logo' }, icon('chip')), h('p', { text: 'Loading…' })));
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => {
